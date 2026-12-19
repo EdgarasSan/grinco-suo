@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="lt">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="claude:search" content="Grinčo trukdis 18 Grinčo šuo pėdsakai batas elfas kalėdinis žaidimas">
+<title>Grinčo trukdis Nr. 18 – Grinčo šuo</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;background:#0d1b2a;overflow:hidden;font-family:"Trebuchet MS",Verdana,sans-serif;color:#fff;touch-action:none;user-select:none;-webkit-user-select:none}
+  #wrap{position:fixed;inset:0;display:flex;flex-direction:column}
+  #hud{display:flex;gap:14px;align-items:center;justify-content:center;flex-wrap:wrap;padding:6px 10px;background:linear-gradient(#14324f,#0d1b2a);font-size:15px;min-height:42px;border-bottom:2px solid #c0392b}
+  .pill{background:rgba(255,255,255,.1);border-radius:14px;padding:4px 10px;white-space:nowrap}
+  #meterBox{display:flex;align-items:center;gap:6px}
+  #meter{width:120px;height:12px;border-radius:6px;background:#333;overflow:hidden;border:1px solid #fff4}
+  #meterFill{height:100%;width:100%;background:#2ecc71;transition:background .2s}
+  #stage{flex:1;position:relative}
+  canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+  .overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(8,18,30,.78);z-index:5}
+  .card{background:#fdfaf3;color:#2b2b2b;border-radius:18px;padding:22px 26px;max-width:520px;width:92%;text-align:center;box-shadow:0 10px 40px #0008;border:4px solid #c0392b}
+  .card h1{color:#1e7d32;font-size:26px;margin-bottom:4px}
+  .card h2{color:#c0392b;font-size:18px;margin-bottom:12px}
+  .card p{font-size:15px;line-height:1.45;margin:8px 0;text-align:left}
+  .card ul{text-align:left;font-size:14px;margin:6px 0 12px 20px;line-height:1.5}
+  .btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+  button{font:inherit;font-size:16px;border:none;border-radius:12px;padding:10px 18px;cursor:pointer;color:#fff;font-weight:bold;box-shadow:0 3px 0 #0004}
+  button:active{transform:translateY(2px);box-shadow:none}
+  .b-easy{background:#27ae60}.b-normal{background:#e67e22}.b-hard{background:#c0392b}.b-blue{background:#2980b9}
+  .stars{font-size:40px;letter-spacing:6px;margin:6px 0}
+  #toast{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:rgba(0,0,0,.65);padding:8px 16px;border-radius:14px;font-size:17px;pointer-events:none;opacity:0;transition:opacity .3s;z-index:4;text-align:center;max-width:90%}
+  .hidden{display:none!important}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="hud">
+    <span class="pill">🎁 <b id="hGifts">0/10</b></span>
+    <span class="pill">⏱ <b id="hTime">0</b> s</span>
+    <span class="pill" id="hBoots">👢👢</span>
+    <span class="pill" id="meterBox">🐕 <span id="meter"><span id="meterFill" style="display:block"></span></span></span>
+    <span class="pill" title="Kiek kartų šuo pavogė batą">🐕👢 <b id="hThefts">0</b></span>
+  </div>
+  <div id="stage">
+    <canvas id="c"></canvas>
+    <div id="toast"></div>
+
+    <div class="overlay" id="startScreen">
+      <div class="card">
+        <h1>Grinčo trukdis Nr. 18</h1>
+        <h2>🐕 Grinčo šuo</h2>
+        <p>Grinčas paleido savo šunį. Jis uodžia sniege elfo pėdsakus ir eina jais iš paskos.</p>
+        <ul>
+          <li><b>Nuolat judėk!</b> Kuo ilgiau stovi vietoje, tuo greičiau šuo prieina.</li>
+          <li>Priėjęs šuo <b>pagriebia batą</b> ir nubėga. Be bato eini daug lėčiau.</li>
+          <li>Šuo batą kažkur numeta – nueik ir jį pasiimk.</li>
+          <li>Pusnys lėtina tave, bet ne šunį. Į eglę įsirėmus irgi stovi vietoje!</li>
+          <li>Surink visas dovanas, kol nesibaigė laikas.</li>
+        </ul>
+        <p style="font-size:13px;color:#666">Valdymas: rodyklės / WASD arba vilk pirštu ekrane. P – pauzė.</p>
+        <div class="btns">
+          <button class="b-easy" data-d="easy">Lengvas</button>
+          <button class="b-normal" data-d="normal">Vidutinis</button>
+          <button class="b-hard" data-d="hard">Sunkus</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="overlay hidden" id="endScreen">
+      <div class="card">
+        <h1 id="endTitle">Pavyko!</h1>
+        <div class="stars" id="endStars"></div>
+        <p id="endText" style="text-align:center"></p>
+        <div class="btns">
+          <button class="b-blue" id="againBtn">Žaisti dar kartą</button>
+          <button class="b-normal" id="menuBtn">Meniu</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="overlay hidden" id="pauseScreen">
+      <div class="card"><h1>Pauzė</h1><p style="text-align:center">Šuo irgi prisėdo palaukti. Spausk P arba mygtuką.</p>
+        <div class="btns"><button class="b-blue" id="resumeBtn">Tęsti</button></div></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+'use strict';
+const W = 1280, H = 800;
+const ELF_SPEED = 190;
+const NOBOOT_MULT = 0.55;
+const DRIFT_MULT = 0.5;
+const CATCH_DIST = 30;
+const DIFFS = {
+  easy:   {name:'Lengvas',   dog:0.42, dmax:320, boost:0.5, gifts:8,  time:120},
+  normal: {name:'Vidutinis', dog:0.5,  dmax:280, boost:0.6, gifts:10, time:105},
+  hard:   {name:'Sunkus',    dog:0.58, dmax:260, boost:0.75,  gifts:12, time:95}
+};
+const HOUSE = {x:110, y:130};
+
+const cv = document.getElementById('c');
+const ctx = cv.getContext('2d');
+const $ = id => document.getElementById(id);
+let scale = 1, offX = 0, offY = 0, dpr = 1;
+
+function resize(){
+  const st = $('stage').getBoundingClientRect();
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  cv.width = Math.round(st.width * dpr); cv.height = Math.round(st.height * dpr);
+  scale = Math.min(cv.width / W, cv.height / H);
+  offX = (cv.width - W * scale) / 2; offY = (cv.height - H * scale) / 2;
+}
+window.addEventListener('resize', resize);
+
+// ---------- seeded random ----------
+let seed = 1;
+function rnd(){ seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
+const rr = (a,b) => a + rnd() * (b - a);
+const hyp = Math.hypot;
+
+// ---------- audio ----------
+let ac = null;
+function audio(){ if(!ac){ try{ ac = new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} } if(ac && ac.state==='suspended') ac.resume(); }
+function tone(f, dur, type='sine', vol=0.15, slide=0){
+  if(!ac) return; const t = ac.currentTime;
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t);
+  if(slide) o.frequency.exponentialRampToValueAtTime(Math.max(40, f + slide), t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(g).connect(ac.destination); o.start(t); o.stop(t + dur);
+}
+const sfx = {
+  bark(){ tone(420,0.09,'sawtooth',0.12,-180); setTimeout(()=>tone(380,0.1,'sawtooth',0.12,-160),130); },
+  gift(){ tone(880,0.08,'triangle',0.14); setTimeout(()=>tone(1320,0.12,'triangle',0.12),70); },
+  steal(){ tone(300,0.25,'square',0.12,-200); setTimeout(()=>{ tone(500,0.08,'sawtooth',0.12,-200); },250); },
+  boot(){ [523,659,784].forEach((f,i)=>setTimeout(()=>tone(f,0.12,'triangle',0.13),i*80)); },
+  win(){ [523,659,784,1047].forEach((f,i)=>setTimeout(()=>tone(f,0.18,'triangle',0.14),i*120)); },
+  lose(){ [392,330,262].forEach((f,i)=>setTimeout(()=>tone(f,0.25,'sine',0.14),i*180)); },
+  sniff(){ tone(1800,0.04,'sine',0.03); }
+};
+
+// ---------- state ----------
+let G = null;
+let state = 'menu'; // menu | play | pause | end
+let diffKey = 'normal';
+
+function newGame(dk){
+  diffKey = dk; const D = DIFFS[dk];
+  seed = Math.floor(Math.random()*1e9) + 1;
+  G = {
+    D, t:0, timeLeft:D.time, gifts:0, thefts:0,
+    elf:{x:W/2+120, y:H/2+60, r:15, boot:true, face:1, walk:0, stillT:0, moving:false, printAcc:0, foot:0, lastX:W/2+120, lastY:H/2+60},
+    dog:{x:HOUSE.x+30, y:HOUSE.y+50, state:'wait', t:1.8, q:[], face:1, walk:0, dir:0, barkT:0},
+    boot:{on:false, x:0, y:0},
+    prints:[], trees:[], drifts:[], giftsOn:[], flakes:[], msgT:0
+  };
+  // drifts (slow zones)
+  for(let i=0;i<6;i++){
+    for(let k=0;k<50;k++){
+      const d = {x:rr(160,W-160), y:rr(160,H-110), rx:rr(70,115), ry:rr(42,62)};
+      if(hyp(d.x-G.elf.x,d.y-G.elf.y) < 170) continue;
+      if(hyp(d.x-HOUSE.x,d.y-HOUSE.y) < 200) continue;
+      if(G.drifts.some(o=>hyp(o.x-d.x,o.y-d.y) < o.rx+d.rx)) continue;
+      G.drifts.push(d); break;
+    }
+  }
+  // trees (solid)
+  for(let i=0;i<16;i++){
+    for(let k=0;k<80;k++){
+      const t = {x:rr(70,W-70), y:rr(110,H-50), r:rr(18,26), h:rr(70,105)};
+      if(hyp(t.x-G.elf.x,t.y-G.elf.y) < 140) continue;
+      if(hyp(t.x-HOUSE.x,t.y-HOUSE.y) < 150) continue;
+      if(G.trees.some(o=>hyp(o.x-t.x,o.y-t.y) < 120)) continue;
+      G.trees.push(t); break;
+    }
+  }
+  for(let i=0;i<120;i++) G.flakes.push({x:rnd()*W, y:rnd()*H, s:rr(1,3), v:rr(15,45)});
+  G.dog.q = [{x:G.elf.x, y:G.elf.y}];
+  spawnGift(); spawnGift();
+  state = 'play';
+  toast('Grinčas: „Ieškok, šunyti! Uostyk pėdsakus!“', 3);
+  updateHud();
+}
+
+function freeSpot(minFromElf){
+  for(let k=0;k<200;k++){
+    const p = {x:rr(60,W-60), y:rr(90,H-45)};
+    if(G.trees.some(t=>hyp(t.x-p.x,t.y-p.y) < t.r+40)) continue;
+    if(hyp(p.x-HOUSE.x,p.y-HOUSE.y) < 110) continue;
+    if(hyp(p.x-G.elf.x,p.y-G.elf.y) < minFromElf) continue;
+    if(G.giftsOn.some(g=>hyp(g.x-p.x,g.y-p.y) < 200)) continue;
+    return p;
+  }
+  return {x:rr(100,W-100), y:rr(120,H-80)};
+}
+function spawnGift(){
+  const left = G.D.gifts - G.gifts - G.giftsOn.length;
+  if(left <= 0) return;
+  const p = freeSpot(260);
+  const cols = [['#c0392b','#f1c40f'],['#2980b9','#ecf0f1'],['#8e44ad','#f39c12'],['#27ae60','#e74c3c']];
+  const c = cols[Math.floor(rnd()*cols.length)];
+  G.giftsOn.push({x:p.x, y:p.y, c1:c[0], c2:c[1], ph:rnd()*6});
+}
+
+// ---------- input ----------
+const keys = {};
+window.addEventListener('keydown', e => {
+  keys[e.key.toLowerCase()] = true;
+  if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(e.key.toLowerCase())) e.preventDefault();
+  if(e.key.toLowerCase()==='p' || e.key==='Escape') togglePause();
+});
+window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+window.addEventListener('blur', () => { for(const k in keys) keys[k]=false; if(state==='play') togglePause(); });
+const joy = {on:false, ox:0, oy:0, x:0, y:0, id:null};
+cv.addEventListener('pointerdown', e => {
+  audio(); if(state!=='play') return;
+  joy.on = true; joy.id = e.pointerId; joy.ox = e.clientX; joy.oy = e.clientY; joy.x = 0; joy.y = 0;
+  cv.setPointerCapture(e.pointerId);
+});
+cv.addEventListener('pointermove', e => {
+  if(!joy.on || e.pointerId!==joy.id) return;
+  let dx = e.clientX - joy.ox, dy = e.clientY - joy.oy; const d = hyp(dx,dy), R = 55;
+  if(d > R){ joy.ox += dx/d*(d-R); joy.oy += dy/d*(d-R); dx = e.clientX-joy.ox; dy = e.clientY-joy.oy; }
+  joy.x = dx/R; joy.y = dy/R;
+});
+const joyEnd = e => { if(e.pointerId===joy.id){ joy.on=false; joy.x=0; joy.y=0; } };
+cv.addEventListener('pointerup', joyEnd); cv.addEventListener('pointercancel', joyEnd);
+
+function inputDir(){
+  let x = 0, y = 0;
+  if(keys['arrowleft']||keys['a']) x -= 1;
+  if(keys['arrowright']||keys['d']) x += 1;
+  if(keys['arrowup']||keys['w']) y -= 1;
+  if(keys['arrowdown']||keys['s']) y += 1;
+  if(joy.on){ x += joy.x; y += joy.y; }
+  if(G && G.botDir){ x = G.botDir.x; y = G.botDir.y; }
+  const m = hyp(x,y);
+  if(m < 0.15) return {x:0,y:0};
+  if(m > 1){ x/=m; y/=m; }
+  return {x,y};
+}
+
+// ---------- helpers ----------
+function inDrift(x,y){ return G.drifts.some(d => ((x-d.x)/d.rx)**2 + ((y-d.y)/d.ry)**2 < 1); }
+function collide(o, r){
+  for(const t of G.trees){
+    const dx = o.x-t.x, dy = o.y-t.y, d = hyp(dx,dy), m = t.r + r;
+    if(d < m && d > 0.001){ o.x = t.x + dx/d*m; o.y = t.y + dy/d*m; }
+  }
+  const hx = o.x-HOUSE.x, hy = o.y-(HOUSE.y+10), hd = hyp(hx,hy), hm = 48 + r;
+  if(hd < hm && hd > 0.001 && o !== G.dog){ o.x = HOUSE.x + hx/hd*hm; o.y = HOUSE.y+10 + hy/hd*hm; }
+  o.x = Math.max(r+8, Math.min(W-r-8, o.x));
+  o.y = Math.max(70+r, Math.min(H-r-8, o.y));
+}
+let toastTimer = 0;
+function toast(msg, sec=2.2){ const el = $('toast'); el.textContent = msg; el.style.opacity = 1; toastTimer = sec; }
+
+function gapLen(){
+  const d = G.dog; let L = 0, px = d.x, py = d.y;
+  for(const p of d.q){ L += hyp(p.x-px, p.y-py); px = p.x; py = p.y; }
+  return L + hyp(G.elf.x-px, G.elf.y-py);
+}
+function dogAdvance(dist){
+  const d = G.dog;
+  while(dist > 0){
+    const p = d.q.length ? d.q[0] : G.elf;
+    const dx = p.x-d.x, dy = p.y-d.y, L = hyp(dx,dy);
+    if(L > 0.01){ d.dir = Math.atan2(dy,dx); if(Math.abs(dx) > 0.5) d.face = dx > 0 ? 1 : -1; }
+    if(L <= dist){
+      d.x = p.x; d.y = p.y; dist -= L;
+      if(d.q.length) d.q.shift(); else break;
+    } else { d.x += dx/L*dist; d.y += dy/L*dist; dist = 0; }
+  }
+}
+function moveDogTo(tx, ty, sp, dt){
+  const d = G.dog, dx = tx-d.x, dy = ty-d.y, L = hyp(dx,dy);
+  if(L < 0.5) return true;
+  const s = Math.min(L, sp*dt); d.x += dx/L*s; d.y += dy/L*s;
+  if(Math.abs(dx) > 0.5) d.face = dx > 0 ? 1 : -1;
+  d.walk += s*0.08;
+  return L <= sp*dt;
+}
+
+function steal(){
+  const e = G.elf, d = G.dog;
+  e.boot = false; G.thefts++;
+  d.state = 'steal'; d.t = 2.3; d.q = [];
+  let a = Math.atan2(d.y-e.y, d.x-e.x);
+  if(!isFinite(a) || (d.x===e.x && d.y===e.y)) a = rnd()*Math.PI*2;
+  a += rr(-0.5,0.5);
+  d.vx = Math.cos(a)*330; d.vy = Math.sin(a)*330;
+  sfx.steal();
+  toast('🐕 Šuo pagriebė batą ir nubėgo! Be bato eini lėčiau…', 2.8);
+  updateHud();
+}
+
+// ---------- update ----------
+function update(dt){
+  const e = G.elf, d = G.dog, D = G.D;
+  G.t += dt; G.timeLeft -= dt;
+  if(G.timeLeft <= 0){ G.timeLeft = 0; endGame(false); return; }
+
+  // elf movement
+  const dir = inputDir();
+  let sp = ELF_SPEED * (e.boot ? 1 : NOBOOT_MULT) * (inDrift(e.x,e.y) ? DRIFT_MULT : 1);
+  const ox = e.x, oy = e.y;
+  e.x += dir.x*sp*dt; e.y += dir.y*sp*dt;
+  collide(e, e.r);
+  const moved = hyp(e.x-ox, e.y-oy);
+  if(Math.abs(e.x-ox) > 0.05) e.face = e.x > ox ? 1 : -1;
+  e.moving = moved > 25*dt;
+  if(e.moving){ e.stillT = Math.max(0, e.stillT - dt*2); e.walk += moved*0.09; }
+  else e.stillT += dt;
+
+  // footprints
+  e.printAcc += moved;
+  if(e.printAcc > 22){
+    e.printAcc = 0; e.foot ^= 1;
+    const a = Math.atan2(e.y-e.lastY, e.x-e.lastX);
+    const side = e.foot ? 1 : -1;
+    G.prints.push({x:e.x + Math.cos(a+Math.PI/2)*5*side, y:e.y + 12 + Math.sin(a+Math.PI/2)*5*side, a, t:G.t, sock:!e.boot && e.foot===1});
+    if(G.prints.length > 500) G.prints.shift();
+    e.lastX = e.x; e.lastY = e.y;
+  }
+  // trail for the dog
+  if(d.state==='chase' || d.state==='return' || d.state==='wait'){
+    const last = d.q.length ? d.q[d.q.length-1] : {x:d.x,y:d.y};
+    if(hyp(e.x-last.x, e.y-last.y) > 8){ d.q.push({x:e.x, y:e.y}); if(d.q.length > 3000) d.q.shift(); }
+  }
+
+  // gifts
+  for(let i=G.giftsOn.length-1;i>=0;i--){
+    const g = G.giftsOn[i];
+    if(hyp(g.x-e.x, g.y-e.y) < 32){
+      G.giftsOn.splice(i,1); G.gifts++; sfx.gift();
+      if(G.gifts >= D.gifts){ endGame(true); return; }
+      spawnGift(); updateHud();
+    }
+  }
+  // boot pickup
+  if(G.boot.on && hyp(G.boot.x-e.x, G.boot.y-e.y) < 30){
+    G.boot.on = false; e.boot = true; sfx.boot();
+    toast('👢 Batas atgautas! Šuo vėl uodžia pėdsakus…', 2.5);
+    d.q = [{x:e.x, y:e.y}];
+    d.state = 'return'; d.barkT = 0;
+    setTimeout(()=>{ if(state==='play') sfx.bark(); }, 300);
+    updateHud();
+  }
+
+  // dog
+  d.barkT -= dt;
+  if(d.state === 'wait'){
+    d.t -= dt; if(d.t <= 0){ d.state = 'return'; sfx.bark(); }
+  } else if(d.state === 'return' || d.state === 'chase'){
+    let v;
+    if(d.state === 'return') v = ELF_SPEED * 1.4;
+    else v = ELF_SPEED * D.dog * (1 + Math.min(e.stillT, 3) * D.boost);
+    const bx = d.x, by = d.y;
+    dogAdvance(v*dt);
+    let g = gapLen();
+    if(d.state === 'return' && g <= D.dmax) d.state = 'chase';
+    if(d.state === 'chase' && g > D.dmax){ dogAdvance(g - D.dmax); g = D.dmax; }
+    d.walk += hyp(d.x-bx, d.y-by)*0.08;
+    if(e.stillT > 0.6 && d.state==='chase' && d.barkT <= 0 && g < D.dmax*0.7){ sfx.bark(); d.barkT = 1.6; }
+    if(d.state==='chase' && Math.random() < dt*3) sfx.sniff();
+    if(g < CATCH_DIST || hyp(d.x-e.x, d.y-e.y) < CATCH_DIST) steal();
+  } else if(d.state === 'steal'){
+    d.t -= dt;
+    d.x += d.vx*dt; d.y += d.vy*dt;
+    if(d.x < 40 || d.x > W-40) d.vx *= -1;
+    if(d.y < 100 || d.y > H-40) d.vy *= -1;
+    collide(d, 14);
+    d.face = d.vx > 0 ? 1 : -1; d.walk += 330*dt*0.08;
+    if(d.t <= 0){
+      const p = {x:d.x, y:d.y}; collide(p, 22);
+      G.boot = {on:true, x:p.x, y:p.y, t:G.t};
+      d.state = 'tohouse';
+      toast('Šuo numetė batą sniege – eik pasiimti!', 2.2);
+    }
+  } else if(d.state === 'tohouse'){
+    if(moveDogTo(HOUSE.x+30, HOUSE.y+48, 200, dt)) d.state = 'sleep';
+  }
+
+  // snow
+  for(const f of G.flakes){ f.y += f.v*dt; f.x += Math.sin((G.t+f.s)*1.3)*8*dt; if(f.y > H) { f.y = -5; f.x = rnd()*W; } }
+
+  if(toastTimer > 0){ toastTimer -= dt; if(toastTimer <= 0) $('toast').style.opacity = 0; }
+  if(Math.floor(G.t*4) !== Math.floor((G.t-dt)*4)) updateHud();
+}
+
+function updateHud(){
+  if(!G) return;
+  $('hGifts').textContent = G.gifts + '/' + G.D.gifts;
+  $('hTime').textContent = Math.ceil(G.timeLeft);
+  $('hBoots').textContent = G.elf.boot ? '👢👢' : '👢🧦';
+  $('hThefts').textContent = G.thefts;
+  const f = $('meterFill'); const d = G.dog;
+  let frac = 1;
+  if(d.state === 'chase' || d.state === 'return') frac = Math.min(1, gapLen() / G.D.dmax);
+  f.style.width = (frac*100) + '%';
+  f.style.background = frac > 0.6 ? '#2ecc71' : frac > 0.3 ? '#f1c40f' : '#e74c3c';
+  if(d.state==='sleep' || d.state==='tohouse' || d.state==='steal') f.style.background = '#7f8c8d';
+}
+
+// ---------- drawing ----------
+function drawBg(){
+  const g = ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,'#dfeefa'); g.addColorStop(1,'#f8fbff');
+  ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+  // horizon hills
+  ctx.fillStyle = '#c9dcef';
+  ctx.beginPath(); ctx.moveTo(0,70);
+  for(let x=0;x<=W;x+=40) ctx.lineTo(x, 55 + Math.sin(x*0.012)*14 + Math.sin(x*0.031)*6);
+  ctx.lineTo(W,0); ctx.lineTo(0,0); ctx.fill();
+  ctx.fillStyle = '#1b2b45'; ctx.fillRect(0,0,W,30);
+  ctx.fillStyle = '#fff';
+  for(let i=0;i<40;i++){ ctx.globalAlpha = 0.5+0.5*Math.sin(G.t*2+i); ctx.fillRect((i*137)%W, (i*53)%28, 2, 2); }
+  ctx.globalAlpha = 1;
+  // drifts
+  for(const d of G.drifts){
+    const gr = ctx.createRadialGradient(d.x, d.y-d.ry*0.3, 5, d.x, d.y, d.rx);
+    gr.addColorStop(0,'#ffffff'); gr.addColorStop(0.7,'#e8f1fb'); gr.addColorStop(1,'rgba(190,210,235,0.6)');
+    ctx.fillStyle = gr;
+    ctx.beginPath(); ctx.ellipse(d.x, d.y, d.rx, d.ry, 0, 0, Math.PI*2); ctx.fill();
+    ctx.strokeStyle = 'rgba(150,180,215,0.5)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.ellipse(d.x, d.y+3, d.rx, d.ry, 0, 0.1, Math.PI-0.1); ctx.stroke();
+  }
+}
+function drawPrints(){
+  for(const p of G.prints){
+    const age = G.t - p.t; if(age > 14) continue;
+    ctx.globalAlpha = Math.max(0, 0.55 * (1 - age/14));
+    ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a);
+    ctx.fillStyle = '#8fa9c7';
+    if(p.sock){ ctx.beginPath(); ctx.ellipse(0,0,5,3.5,0,0,Math.PI*2); ctx.fill(); }
+    else { ctx.beginPath(); ctx.ellipse(1,0,7,3.5,0,0,Math.PI*2); ctx.fill(); ctx.beginPath(); ctx.ellipse(-7,0,2.5,3,0,0,Math.PI*2); ctx.fill(); }
+    ctx.restore();
+  }
+  ctx.globalAlpha = 1;
+}
+function shadow(x,y,rx,ry){ ctx.fillStyle='rgba(60,90,130,0.18)'; ctx.beginPath(); ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2); ctx.fill(); }
+
+function drawTree(t){
+  shadow(t.x, t.y+4, t.r*1.3, t.r*0.45);
+  ctx.fillStyle = '#6d4c2f'; ctx.fillRect(t.x-6, t.y-14, 12, 18);
+  const layers = 3;
+  for(let i=0;i<layers;i++){
+    const w = t.r*(1.9 - i*0.45), y0 = t.y-12 - i*t.h*0.26, h = t.h*0.42;
+    ctx.fillStyle = i%2 ? '#1f7a3d' : '#196b34';
+    ctx.beginPath(); ctx.moveTo(t.x-w, y0); ctx.lineTo(t.x, y0-h); ctx.lineTo(t.x+w, y0); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.moveTo(t.x-w*0.55, y0-h*0.45); ctx.lineTo(t.x, y0-h); ctx.lineTo(t.x+w*0.55, y0-h*0.45);
+    ctx.quadraticCurveTo(t.x, y0-h*0.6, t.x-w*0.55, y0-h*0.45); ctx.fill();
+  }
+}
+function drawHouse(){
+  const x = HOUSE.x, y = HOUSE.y;
+  shadow(x, y+44, 60, 14);
+  ctx.fillStyle = '#a0522d'; ctx.fillRect(x-45, y-10, 90, 55);
+  ctx.strokeStyle = '#7a3b1c'; ctx.lineWidth = 2;
+  for(let i=0;i<4;i++){ ctx.beginPath(); ctx.moveTo(x-45, y+3+i*12); ctx.lineTo(x+45, y+3+i*12); ctx.stroke(); }
+  ctx.fillStyle = '#c0392b';
+  ctx.beginPath(); ctx.moveTo(x-55, y-8); ctx.lineTo(x, y-55); ctx.lineTo(x+55, y-8); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#fff';
+  ctx.beginPath(); ctx.moveTo(x-55, y-8); ctx.lineTo(x, y-55); ctx.lineTo(x+55, y-8); ctx.lineTo(x+40,y-14); ctx.lineTo(x, y-44); ctx.lineTo(x-40,y-14); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#2b1a10';
+  ctx.beginPath(); ctx.moveTo(x-18, y+45); ctx.lineTo(x-18, y+12); ctx.arc(x, y+12, 18, Math.PI, 0); ctx.lineTo(x+18, y+45); ctx.fill();
+  ctx.fillStyle = '#fdfaf3'; ctx.font = 'bold 10px Trebuchet MS'; ctx.textAlign = 'center'; ctx.fillText('ŠUO', x, y-18);
+  // Grinch eyes peeking from the doorway when dog is out
+  if(G.dog.state !== 'sleep'){
+    ctx.fillStyle = '#c6f135';
+    const blink = Math.sin(G.t*3) > 0.95 ? 0.5 : 3;
+    ctx.beginPath(); ctx.ellipse(x-7, y+22, 4, blink, 0, 0, Math.PI*2); ctx.ellipse(x+7, y+22, 4, blink, 0, 0, Math.PI*2); ctx.fill();
+  }
+}
+function drawGift(g){
+  const b = Math.sin(G.t*4+g.ph)*3;
+  shadow(g.x, g.y+12, 16, 5);
+  const x = g.x, y = g.y - 6 + b;
+  ctx.fillStyle = g.c1; ctx.fillRect(x-13, y-12, 26, 22);
+  ctx.fillStyle = g.c2; ctx.fillRect(x-3, y-12, 6, 22); ctx.fillRect(x-13, y-4, 26, 5);
+  ctx.beginPath(); ctx.ellipse(x-6, y-15, 6, 4, -0.5, 0, Math.PI*2); ctx.ellipse(x+6, y-15, 6, 4, 0.5, 0, Math.PI*2); ctx.fill();
+  ctx.globalAlpha = 0.3 + 0.2*Math.sin(G.t*5+g.ph); ctx.strokeStyle = '#f1c40f'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(g.x, g.y-4, 24, 0, Math.PI*2); ctx.stroke(); ctx.globalAlpha = 1;
+}
+function drawBootShape(x, y, s=1, flip=1){
+  ctx.save(); ctx.translate(x,y); ctx.scale(s*flip, s);
+  ctx.fillStyle = '#5b3a1e';
+  ctx.beginPath(); ctx.moveTo(-6,-14); ctx.lineTo(4,-14); ctx.lineTo(4,-2); ctx.lineTo(13,0); ctx.quadraticCurveTo(15,6,10,6); ctx.lineTo(-6,6); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.fillRect(-7,-16,12,4);
+  ctx.restore();
+}
+function drawBootOnGround(){
+  const b = G.boot; if(!b.on) return;
+  const p = 0.5 + 0.5*Math.sin(G.t*6);
+  ctx.strokeStyle = `rgba(241,196,15,${0.4+0.5*p})`; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(b.x, b.y, 22 + p*6, 0, Math.PI*2); ctx.stroke();
+  shadow(b.x, b.y+8, 14, 4);
+  drawBootShape(b.x, b.y+2, 1.2, 1);
+  // arrow from elf
+  const e = G.elf, dx = b.x-e.x, dy = b.y-e.y, L = hyp(dx,dy);
+  if(L > 80){
+    const a = Math.atan2(dy,dx), ax = e.x + Math.cos(a)*45, ay = e.y - 10 + Math.sin(a)*45;
+    ctx.save(); ctx.translate(ax, ay); ctx.rotate(a);
+    ctx.fillStyle = 'rgba(230,126,34,0.9)';
+    ctx.beginPath(); ctx.moveTo(12,0); ctx.lineTo(-6,-8); ctx.lineTo(-2,0); ctx.lineTo(-6,8); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+}
+function drawElf(){
+  const e = G.elf, x = e.x, y = e.y;
+  const sw = e.moving ? Math.sin(e.walk) : 0, bob = e.moving ? Math.abs(Math.sin(e.walk))*2 : 0;
+  shadow(x, y+16, 15, 5);
+  ctx.save(); ctx.translate(x, y - bob); ctx.scale(e.face, 1);
+  // feet (back foot first)
+  const footY = 13;
+  // left (could be sock)
+  ctx.save(); ctx.translate(-5 + sw*4, footY);
+  if(e.boot){ ctx.fillStyle = '#5b3a1e'; ctx.beginPath(); ctx.ellipse(2,0,6,3.5,0,0,Math.PI*2); ctx.fill(); }
+  else { ctx.fillStyle = '#ecf0f1'; ctx.beginPath(); ctx.ellipse(1,0,5,3,0,0,Math.PI*2); ctx.fill(); ctx.fillStyle='#e74c3c'; ctx.fillRect(-2,-3,2,6); ctx.fillRect(2,-3,2,6); }
+  ctx.restore();
+  ctx.fillStyle = '#5b3a1e'; ctx.beginPath(); ctx.ellipse(6 - sw*4, footY, 6, 3.5, 0, 0, Math.PI*2); ctx.fill();
+  // legs
+  ctx.fillStyle = '#c0392b'; ctx.fillRect(-7+sw*3, 3, 5, 10); ctx.fillRect(3-sw*3, 3, 5, 10);
+  // body
+  ctx.fillStyle = '#27ae60'; ctx.beginPath(); ctx.moveTo(-11,5); ctx.lineTo(11,5); ctx.lineTo(8,-14); ctx.lineTo(-8,-14); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#f1c40f'; ctx.fillRect(-11,0,22,3);
+  ctx.fillStyle = '#c0392b'; ctx.fillRect(-2,-14,4,14);
+  // arms
+  ctx.strokeStyle = '#27ae60'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(-8,-10); ctx.lineTo(-12-sw*3,-1); ctx.moveTo(8,-10); ctx.lineTo(12+sw*3,-1); ctx.stroke();
+  // head
+  ctx.fillStyle = '#f6c9a0'; ctx.beginPath(); ctx.arc(0,-21,8,0,Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(6,-23); ctx.lineTo(13,-27); ctx.lineTo(7,-19); ctx.fill(); // ear
+  ctx.fillStyle = '#222'; ctx.beginPath(); ctx.arc(3,-22,1.4,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#e8a07a'; ctx.beginPath(); ctx.arc(6,-19,1.6,0,Math.PI*2); ctx.fill();
+  // hat
+  ctx.fillStyle = '#c0392b'; ctx.beginPath(); ctx.moveTo(-9,-25); ctx.lineTo(9,-25); ctx.quadraticCurveTo(2,-36,-12,-40); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.fillRect(-9,-27,18,4); ctx.beginPath(); ctx.arc(-12,-40,3,0,Math.PI*2); ctx.fill();
+  ctx.restore();
+  // still warning
+  if(e.stillT > 0.5 && (G.dog.state==='chase')){
+    ctx.globalAlpha = Math.min(1, (e.stillT-0.5)*2) * (0.6+0.4*Math.sin(G.t*12));
+    ctx.fillStyle = '#c0392b'; ctx.font = 'bold 18px Trebuchet MS'; ctx.textAlign = 'center';
+    ctx.fillText('Judėk!', x, y-52); ctx.globalAlpha = 1;
+  }
+}
+function drawDog(){
+  const d = G.dog;
+  if(d.state === 'wait') return;
+  const x = d.x, y = d.y;
+  if(d.state === 'sleep'){
+    shadow(x, y+8, 22, 5);
+    ctx.save(); ctx.translate(x, y);
+    ctx.fillStyle = '#8b5a2b'; ctx.beginPath(); ctx.ellipse(0,0,20,9,0,0,Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(16,-2,9,7,0,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#5e3a17'; ctx.beginPath(); ctx.ellipse(13,-7,4,6,-0.6,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#2ecc71'; ctx.fillRect(9,-3,3,8);
+    ctx.strokeStyle = '#222'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(17,-3); ctx.lineTo(21,-3); ctx.stroke();
+    ctx.restore();
+    ctx.fillStyle = '#34495e'; ctx.font = 'bold 16px Trebuchet MS'; ctx.textAlign='center';
+    const z = (G.t*0.8)%1; ctx.globalAlpha = 1 - z; ctx.fillText('Z', x+22 + z*10, y-16 - z*20); ctx.globalAlpha = 1;
+    return;
+  }
+  const running = d.state === 'steal';
+  const sw = Math.sin(d.walk*1.4), bob = Math.abs(sw)*2;
+  shadow(x, y+12, 22, 5);
+  ctx.save(); ctx.translate(x, y - bob); ctx.scale(d.face, 1);
+  // legs
+  ctx.strokeStyle = '#6b4220'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-12,2); ctx.lineTo(-12 + sw*5, 11);
+  ctx.moveTo(-7,2); ctx.lineTo(-7 - sw*5, 11);
+  ctx.moveTo(9,2); ctx.lineTo(9 - sw*5, 11);
+  ctx.moveTo(13,2); ctx.lineTo(13 + sw*5, 11);
+  ctx.stroke();
+  // tail
+  const wag = Math.sin(G.t*(running?20:12))*0.6;
+  ctx.strokeStyle = '#8b5a2b'; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.moveTo(-17,-3); ctx.quadraticCurveTo(-24,-10+wag*6,-22,-17+wag*4); ctx.stroke();
+  // body
+  ctx.fillStyle = '#8b5a2b'; ctx.beginPath(); ctx.ellipse(0,-2,18,9,0,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#a8743f'; ctx.beginPath(); ctx.ellipse(2,1,11,5,0,0,Math.PI*2); ctx.fill();
+  // head
+  const nose = d.state==='chase' ? Math.sin(G.t*14)*1.2 : 0;
+  ctx.fillStyle = '#8b5a2b'; ctx.beginPath(); ctx.arc(18,-11,9,0,Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(26,-8+nose*0.3,7,5,0,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#222'; ctx.beginPath(); ctx.arc(32,-9+nose*0.3,2.6,0,Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(20,-14,1.6,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#5e3a17'; ctx.beginPath(); ctx.ellipse(13,-12,4,8,0.3,0,Math.PI*2); ctx.fill();
+  // collar
+  ctx.fillStyle = '#2ecc71'; ctx.fillRect(10,-7,4,9);
+  ctx.fillStyle = '#f1c40f'; ctx.beginPath(); ctx.arc(12,3,2,0,Math.PI*2); ctx.fill();
+  // boot in mouth
+  if(d.state === 'steal'){ drawBootShape(30, -2, 0.8, 1); }
+  ctx.restore();
+  if(d.state === 'steal'){
+    ctx.fillStyle = '#c0392b'; ctx.font = 'bold 15px Trebuchet MS'; ctx.textAlign='center';
+    ctx.fillText('Vau!', x, y-30);
+  } else if(d.state==='chase' && G.elf.stillT > 0.6){
+    ctx.fillStyle = '#7f8c8d'; ctx.font = '12px Trebuchet MS'; ctx.textAlign='center';
+    ctx.fillText('šnyp šnyp', x, y-28);
+  }
+}
+function drawJoy(){
+  if(!joy.on) return;
+  const r = cv.getBoundingClientRect();
+  const sx = (joy.ox - r.left)*dpr, sy = (joy.oy - r.top)*dpr;
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.globalAlpha = 0.35; ctx.fillStyle = '#fff';
+  ctx.beginPath(); ctx.arc(sx, sy, 55*dpr, 0, Math.PI*2); ctx.fill();
+  ctx.globalAlpha = 0.7; ctx.fillStyle = '#2980b9';
+  ctx.beginPath(); ctx.arc(sx + joy.x*55*dpr, sy + joy.y*55*dpr, 22*dpr, 0, Math.PI*2); ctx.fill();
+  ctx.globalAlpha = 1;
+}
+
+function draw(){
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.fillStyle = '#0d1b2a'; ctx.fillRect(0,0,cv.width,cv.height);
+  if(!G) return;
+  ctx.setTransform(scale,0,0,scale,offX,offY);
+  ctx.save(); ctx.beginPath(); ctx.rect(0,0,W,H); ctx.clip();
+  drawBg();
+  drawPrints();
+  // y-sorted drawables
+  const list = [];
+  for(const t of G.trees) list.push({y:t.y, f:()=>drawTree(t)});
+  for(const g of G.giftsOn) list.push({y:g.y, f:()=>drawGift(g)});
+  list.push({y:HOUSE.y+45, f:drawHouse});
+  list.push({y:G.elf.y+14, f:drawElf});
+  list.push({y:G.dog.y+10, f:drawDog});
+  if(G.boot.on) list.push({y:G.boot.y, f:drawBootOnGround});
+  list.sort((a,b)=>a.y-b.y);
+  for(const o of list) o.f();
+  // snowfall
+  ctx.fillStyle = 'rgba(255,255,255,0.85)';
+  for(const f of G.flakes){ ctx.beginPath(); ctx.arc(f.x, f.y, f.s, 0, Math.PI*2); ctx.fill(); }
+  // low-time vignette
+  if(G.timeLeft < 15 && state==='play'){
+    ctx.fillStyle = `rgba(192,57,43,${0.08+0.06*Math.sin(G.t*6)})`; ctx.fillRect(0,0,W,H);
+  }
+  ctx.restore();
+  drawJoy();
+}
+
+// ---------- flow ----------
+function endGame(win){
+  state = 'end';
+  const D = G.D;
+  $('endScreen').classList.remove('hidden');
+  if(win){
+    const stars = G.thefts === 0 ? 3 : G.thefts <= 2 ? 2 : 1;
+    sfx.win();
+    $('endTitle').textContent = 'Visos dovanos surinktos!';
+    $('endStars').textContent = '★'.repeat(stars) + '☆'.repeat(3-stars);
+    $('endText').innerHTML = `Lygis: <b>${D.name}</b><br>Laikas: <b>${Math.round(D.time - G.timeLeft)} s</b><br>Šuo pavogė batą: <b>${G.thefts}</b> k.` +
+      (G.thefts === 0 ? '<br>Šuo net neprisilietė – tikras greitakojis elfas!' : '');
+  } else {
+    sfx.lose();
+    $('endTitle').textContent = 'Laikas baigėsi…';
+    $('endStars').textContent = '☆☆☆';
+    $('endText').innerHTML = `Surinkta dovanų: <b>${G.gifts}/${D.gifts}</b><br>Šuo pavogė batą: <b>${G.thefts}</b> k.<br>Grinčas patenkintas trina rankas. Bandyk dar!`;
+  }
+  updateHud();
+}
+function togglePause(){
+  if(state === 'play'){ state = 'pause'; $('pauseScreen').classList.remove('hidden'); }
+  else if(state === 'pause'){ state = 'play'; $('pauseScreen').classList.add('hidden'); last = performance.now(); }
+}
+document.querySelectorAll('[data-d]').forEach(b => b.addEventListener('click', () => {
+  audio(); $('startScreen').classList.add('hidden'); newGame(b.dataset.d);
+}));
+$('againBtn').onclick = () => { audio(); $('endScreen').classList.add('hidden'); newGame(diffKey); };
+$('menuBtn').onclick = () => { $('endScreen').classList.add('hidden'); $('startScreen').classList.remove('hidden'); state = 'menu'; };
+$('resumeBtn').onclick = togglePause;
+
+let last = performance.now();
+function loop(now){
+  let dt = Math.min(0.05, (now - last)/1000); last = now;
+  if(state === 'play') update(dt);
+  draw();
+  requestAnimationFrame(loop);
+}
+resize();
+// background preview on menu
+newGame('normal'); state = 'menu'; toastTimer = 0; $('toast').style.opacity = 0;
+requestAnimationFrame(loop);
+
+// test hook
+window.__game = { get G(){ return G; }, get state(){ return state; }, newGame, update, gapLen, DIFFS };
+})();
+</script>
+</body>
+</html>
